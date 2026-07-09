@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TikTok Downloader</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #ff0050, #00f2ea);
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; color: #111; }
+  p.sub { color: #666; margin-top: 0; margin-bottom: 20px; font-size: 14px; }
+  form { display: flex; gap: 8px; }
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 14px;
+    border: 2px solid #eee;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: #ff0050; }
+  button {
+    background: #ff0050;
+    color: #fff;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .result { margin-top: 24px; display: none; }
+  .result video { width: 100%; border-radius: 12px; margin-bottom: 12px; }
+  .result .desc { font-size: 14px; color: #333; margin-bottom: 12px; }
+  .download-btn {
+    display: block;
+    text-align: center;
+    background: #00c853;
+    color: #fff;
+    text-decoration: none;
+    padding: 12px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .error { color: #d32f2f; font-size: 14px; margin-top: 12px; display: none; }
+  .loading { font-size: 14px; color: #666; margin-top: 12px; display: none; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>TikTok Downloader</h1>
+    <p class="sub">Tempel link video TikTok untuk mengunduh tanpa watermark.</p>
+
+    <form id="form">
+      <input type="text" id="urlInput" placeholder="https://www.tiktok.com/@user/video/..." required />
+      <button type="submit" id="submitBtn">Proses</button>
+    </form>
+
+    <p class="loading" id="loading">Memproses link...</p>
+    <p class="error" id="error"></p>
+
+    <div class="result" id="result">
+      <video id="videoPreview" controls></video>
+      <p class="desc" id="videoDesc"></p>
+      <a class="download-btn" id="downloadLink" download>Download Video (No Watermark)</a>
+    </div>
+  </div>
+
+<script>
+  const form = document.getElementById('form');
+  const urlInput = document.getElementById('urlInput');
+  const submitBtn = document.getElementById('submitBtn');
+  const loading = document.getElementById('loading');
+  const errorEl = document.getElementById('error');
+  const resultEl = document.getElementById('result');
+  const videoPreview = document.getElementById('videoPreview');
+  const videoDesc = document.getElementById('videoDesc');
+  const downloadLink = document.getElementById('downloadLink');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const url = urlInput.value.trim();
+    if (!url) return;
+
+    errorEl.style.display = 'none';
+    resultEl.style.display = 'none';
+    loading.style.display = 'block';
+    submitBtn.disabled = true;
+
+    try {
+      const res = await fetch(`/api/download?url=${encodeURIComponent(url)}`);
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan.');
+
+      if (data.type === 'image' && data.images?.length) {
+        // TikTok slide/foto: tampilkan gambar pertama, link download ke gambar itu
+        videoPreview.style.display = 'none';
+        const streamUrl = `/api/stream?url=${encodeURIComponent(data.images[0])}`;
+        downloadLink.href = streamUrl;
+      } else {
+        videoPreview.style.display = 'block';
+        const streamUrl = `/api/stream?url=${encodeURIComponent(data.videoUrl)}`;
+        videoPreview.src = streamUrl;
+        downloadLink.href = streamUrl;
+      }
+
+      videoDesc.textContent = `${data.desc || ''}${data.author ? ' — @' + data.author : ''}`;
+      resultEl.style.display = 'block';
+    } catch (err) {
+      errorEl.textContent = err.message;
+      errorEl.style.display = 'block';
+    } finally {
+      loading.style.display = 'none';
+      submitBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
